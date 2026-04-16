@@ -23,8 +23,14 @@ const AD_GROUP_ID =
 export function useFullScreenAd() {
   const isLoadedRef = useRef(false);
 
-  const isSupported =
-    loadFullScreenAd.isSupported() && showFullScreenAd.isSupported();
+  // 일반 브라우저에서는 isSupported() 자체가 throw하므로 try-catch로 감쌈
+  const isSupported = (() => {
+    try {
+      return loadFullScreenAd.isSupported() && showFullScreenAd.isSupported();
+    } catch {
+      return false;
+    }
+  })();
 
   // 앱 마운트 시 광고 미리 로드
   useEffect(() => {

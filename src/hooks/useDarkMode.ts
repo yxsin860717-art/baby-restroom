@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 type Theme = "light" | "dark" | "system";
 
-const STORAGE_KEY = "outdoor-toilet.theme";
+const STORAGE_KEY = "baby-restroom.theme";
 
 function getSystemDark(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;

@@ -27,10 +27,14 @@ export function BannerAd({ variant = "card", theme = "auto" }: Props) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    // 토스 앱 환경이 아니거나 지원 안 되면 배너 숨김
-    if (!TossAds.initialize.isSupported() || !TossAds.attachBanner.isSupported()) {
-      return;
+    // 일반 브라우저에서는 isSupported() 자체가 throw하므로 try-catch로 감쌈
+    let supported = false;
+    try {
+      supported = TossAds.initialize.isSupported() && TossAds.attachBanner.isSupported();
+    } catch {
+      supported = false;
     }
+    if (!supported) return;
     if (!containerRef.current) return;
 
     // TossAds 초기화 (중복 호출해도 안전)
@@ -63,7 +67,11 @@ export function BannerAd({ variant = "card", theme = "auto" }: Props) {
   }, [theme, variant]);
 
   // 광고가 렌더되지 않거나 환경이 지원 안 되면 아무것도 표시 안 함
-  if (!TossAds.initialize.isSupported()) return null;
+  try {
+    if (!TossAds.initialize.isSupported()) return null;
+  } catch {
+    return null;
+  }
 
   return (
     <div

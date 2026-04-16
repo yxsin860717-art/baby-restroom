@@ -1,12 +1,12 @@
 import { defineConfig } from "@apps-in-toss/web-framework/config";
 
 export default defineConfig({
-  appName: "outdoor-toilet",
+  appName: "baby-restroom",
   outdir: "dist",
   brand: {
     displayName: "아기화장실찾기",
     primaryColor: "#3182F6",
-    icon: "https://outdoor-toilet.tlsdydwls1.workers.dev/icon.png",
+    icon: "https://baby-restroom.tlsdydwls1.workers.dev/icon.png",
   },
   permissions: ["location"],
   web: {

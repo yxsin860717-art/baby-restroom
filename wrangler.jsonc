@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "outdoor-toilet",
+  "name": "baby-restroom",
   "main": "src/worker.ts",
   "compatibility_date": "2026-04-10",
   "observability": {
