@@ -5,9 +5,11 @@ import { haversine } from "./utils/distance";
 import { applyFilters } from "./utils/filters";
 import { useGeolocation } from "./hooks/useGeolocation";
 import { useDarkMode } from "./hooks/useDarkMode";
+import { useFullScreenAd } from "./hooks/useFullScreenAd";
 import { KakaoMap } from "./components/KakaoMap";
 import { FilterChips } from "./components/FilterChips";
 import { SearchBar } from "./components/SearchBar";
+import { BannerAd } from "./components/BannerAd";
 import { ToiletList } from "./components/ToiletList";
 import { ToiletDetail } from "./components/ToiletDetail";
 
@@ -34,6 +36,7 @@ function DataSourceBadge() {
 export default function App() {
   const { isDark, toggle: toggleDark } = useDarkMode();
   const { position, loading: geoLoading, error: geoError, refresh: refreshGeo } = useGeolocation();
+  const { showAd } = useFullScreenAd();
 
   const [toilets, setToilets] = useState<Toilet[]>([]);
   const [loading, setLoading] = useState(true);
@@ -172,7 +175,10 @@ export default function App() {
 
       {/* ── 상세 보기 ────────────────────── */}
       {selected && !loading && (
-        <ToiletDetail toilet={selected} onClose={() => setSelected(null)} />
+        <ToiletDetail
+          toilet={selected}
+          onClose={() => showAd(() => setSelected(null))}
+        />
       )}
 
       {/* ── 지도/목록 뷰 ─────────────────── */}
@@ -195,6 +201,9 @@ export default function App() {
           />
         </>
       )}
+
+      {/* ── 하단 배너 광고 ───────────────── */}
+      <BannerAd variant="card" theme="auto" />
 
       {/* ── 푸터 ─────────────────────────── */}
       <footer className="app-footer">
