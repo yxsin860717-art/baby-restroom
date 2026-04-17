@@ -5,20 +5,16 @@ import { SAMPLE_TOILETS } from "./sample-toilets";
 //  공공데이터 전국공중화장실 API + 샘플 데이터 추상화
 // =============================================================
 //
-//  API 키(VITE_PUBLIC_TOILET_API_KEY)가 있으면 공공데이터 API 호출,
-//  없으면 서울 지역 샘플 20건을 사용합니다.
-//
 //  API 정보:
-//    - 공공데이터포털: https://www.data.go.kr
-//    - 서비스명: 전국 공중화장실 표준데이터
-//    - 엔드포인트: /B553077/api/open/sdsc2/storeListInRadius (예시)
-//    ※ 실제 엔드포인트는 공공데이터포털에서 활용 신청 후 확인
+//    - 서비스명: 행정안전부_공중화장실정보 조회서비스
+//    - End Point: https://apis.data.go.kr/1741000/public_restroom_info/info
+//    - 전국 총 약 53,000건
+//    - localCode: 자치단체 코드 (없으면 전체)
 // =============================================================
 
 const API_KEY = import.meta.env.VITE_PUBLIC_TOILET_API_KEY;
 const USE_API = !!API_KEY && API_KEY !== "여기에_발급받은_키를_붙여넣으세요";
 
-// 개발: Vite 프록시, 배포: Cloudflare Worker 프록시
 const BASE =
   import.meta.env.DEV
     ? "/api/data-go-kr"
@@ -28,116 +24,129 @@ export function getDataSource(): "public-api" | "sample" {
   return USE_API ? "public-api" : "sample";
 }
 
-// ─── 전국공중화장실 표준 데이터 API 호출 ────────────────────────
-
-interface ApiRow {
-  // 주요 필드 (공공데이터포털 전국공중화장실 표준데이터 기준)
-  화장실명?: string;
-  소재지도로명주소?: string;
-  소재지지번주소?: string;
-  위도?: string;
-  경도?: string;
-  남성용_대변기수?: string;
-  여성용_대변기수?: string;
-  장애인용남녀공용화장실대변기수?: string;
-  기저귀교환대유무?: string;
-  기저귀교환대장소?: string;
-  개방시간상세?: string;
-  관리기관명?: string;
-  전화번호?: string;
-  설치연월?: string;
+// ─── 실제 API 응답 필드 타입 ──────────────────────────────────
+interface ApiItem {
+  RSTRM_NM?: string;           // 화장실명
+  LCTN_ROAD_NM_ADDR?: string;  // 소재지 도로명주소
+  LCTN_LOTNO_ADDR?: string;    // 소재지 지번주소
+  WGS84_LAT?: string;          // 위도
+  WGS84_LOT?: string;          // 경도
+  MALE_TOILT_CNT?: string;     // 남자 대변기 수
+  FEMALE_TOILT_CNT?: string;   // 여자 대변기 수
+  MALE_FRDBL_TOILT_CNT?: string;   // 남자 장애인 대변기 수
+  FEMALE_FRDBL_TOILT_CNT?: string; // 여자 장애인 대변기 수
+  DIAP_EXCHCON_EN?: string;    // 기저귀교환대 유무 (Y/N)
+  DIAP_EXCHCON_PLC?: string;   // 기저귀교환대 위치
+  OPN_HR?: string;             // 개방시간 구분 (상시/정시 등)
+  OPN_HR_DTL?: string;         // 개방시간 상세
+  MNG_INST_NM?: string;        // 관리기관명
+  TELNO?: string;              // 전화번호
+  INSTL_YM?: string;           // 설치연월
+  OPN_ATMY_GRP_CD?: string;    // 자치단체 코드
+  SE_NM?: string;              // 화장실 구분 (공중화장실/개방화장실)
 }
 
-function parseRow(row: ApiRow, index: number): Toilet | null {
-  const lat = parseFloat(row.위도 ?? "");
-  const lng = parseFloat(row.경도 ?? "");
-  if (!lat || !lng) return null; // 좌표 없으면 사용 불가
-
-  return {
-    id: `api-${index}`,
-    name: row.화장실명 ?? "이름 없음",
-    addressRoad: row.소재지도로명주소 ?? "",
-    addressJibun: row.소재지지번주소 ?? "",
-    lat,
-    lng,
-    maleToiletCount: parseInt(row.남성용_대변기수 ?? "0") || 0,
-    femaleToiletCount: parseInt(row.여성용_대변기수 ?? "0") || 0,
-    disabledToilet: parseInt(row.장애인용남녀공용화장실대변기수 ?? "0") > 0,
-    hasDiaperTable: (row.기저귀교환대유무 ?? "").toUpperCase() === "Y",
-    diaperTableLocation: row.기저귀교환대장소 ?? "",
-    openTime: row.개방시간상세 ?? "",
-    managedBy: row.관리기관명 ?? "",
-    phone: row.전화번호 ?? "",
-    installedDate: row.설치연월 ?? "",
+interface ApiResponse {
+  response: {
+    header: { resultCode: string; resultMsg: string };
+    body: {
+      items: { item: ApiItem | ApiItem[] };
+      totalCount: number;
+      pageNo: number;
+      numOfRows: number;
+    };
   };
 }
 
-/**
- * 공공데이터 API로 특정 시도의 화장실 데이터를 가져옴
- * @param sido 시도명 (예: "서울특별시")
- * @param pageNo 페이지 번호
- * @param numOfRows 한 페이지당 건수
- */
-async function fetchFromApi(
-  sido: string,
-  pageNo = 1,
-  numOfRows = 100,
-): Promise<Toilet[]> {
+function parseItem(item: ApiItem, index: number): Toilet | null {
+  const lat = parseFloat(item.WGS84_LAT ?? "");
+  const lng = parseFloat(item.WGS84_LOT ?? "");
+  if (!lat || !lng || isNaN(lat) || isNaN(lng)) return null;
+
+  const disabledMale = parseInt(item.MALE_FRDBL_TOILT_CNT ?? "0") || 0;
+  const disabledFemale = parseInt(item.FEMALE_FRDBL_TOILT_CNT ?? "0") || 0;
+
+  // 개방시간: 상세가 있으면 상세, 없으면 구분값 사용
+  const openTime = item.OPN_HR_DTL?.trim()
+    ? item.OPN_HR_DTL
+    : (item.OPN_HR ?? "");
+
+  return {
+    id: `api-${index}`,
+    name: item.RSTRM_NM ?? "이름 없음",
+    addressRoad: item.LCTN_ROAD_NM_ADDR ?? "",
+    addressJibun: item.LCTN_LOTNO_ADDR ?? "",
+    lat,
+    lng,
+    maleToiletCount: parseInt(item.MALE_TOILT_CNT ?? "0") || 0,
+    femaleToiletCount: parseInt(item.FEMALE_TOILT_CNT ?? "0") || 0,
+    disabledToilet: disabledMale + disabledFemale > 0,
+    hasDiaperTable: (item.DIAP_EXCHCON_EN ?? "").toUpperCase() === "Y",
+    diaperTableLocation: item.DIAP_EXCHCON_PLC ?? "",
+    openTime,
+    managedBy: item.MNG_INST_NM ?? "",
+    phone: item.TELNO ?? "",
+    installedDate: item.INSTL_YM ?? "",
+  };
+}
+
+// ─── API 호출 ─────────────────────────────────────────────────
+async function fetchPage(
+  pageNo: number,
+  numOfRows: number,
+  localCode?: string,
+): Promise<{ items: Toilet[]; totalCount: number }> {
   const params = new URLSearchParams({
     serviceKey: API_KEY,
     pageNo: String(pageNo),
     numOfRows: String(numOfRows),
     type: "json",
-    ...(sido ? { 소재지도로명주소: sido } : {}),
   });
+  if (localCode) params.set("localCode", localCode);
 
-  // ※ 아래 엔드포인트는 예시입니다.
-  //   공공데이터포털에서 "전국공중화장실표준데이터" 활용 신청 후
-  //   실제 엔드포인트 URL을 확인하여 교체하세요.
-  const url = `${BASE}/B553077/api/open/sdsc2/storeListInRadius?${params}`;
+  const url = `${BASE}/1741000/public_restroom_info/info?${params}`;
 
   try {
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`API ${res.status}`);
-    const json = await res.json();
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    // API 응답 구조에 맞게 파싱 (응답 구조는 API마다 다를 수 있음)
-    const items: ApiRow[] =
-      json?.response?.body?.items ?? json?.data ?? json?.items ?? [];
+    const json: ApiResponse = await res.json();
+    const body = json.response?.body;
+    const totalCount = body?.totalCount ?? 0;
 
-    return items
-      .map((row, i) => parseRow(row, pageNo * numOfRows + i))
+    // item이 단일 객체일 수도, 배열일 수도 있음
+    const raw = body?.items?.item;
+    const rows: ApiItem[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
+
+    const items = rows
+      .map((row, i) => parseItem(row, (pageNo - 1) * numOfRows + i))
       .filter((t): t is Toilet => t !== null);
+
+    return { items, totalCount };
   } catch (e) {
     console.error("[api] 공공데이터 API 호출 실패:", e);
-    return [];
+    return { items: [], totalCount: 0 };
   }
 }
 
 // ─── 통합 함수들 ──────────────────────────────────────────────
 
 /**
- * 화장실 목록 가져오기
- * @param sido 시도명 필터 (예: "서울", "경기")
+ * GPS 위치 기반으로 현재 시도의 화장실 목록을 가져옴
+ * localCode 없이 호출 시 전국 첫 500건
  */
-export async function fetchToilets(sido?: string): Promise<Toilet[]> {
-  if (!USE_API) {
-    // 샘플 데이터에서 시도로 필터
-    if (sido) {
-      return SAMPLE_TOILETS.filter(
-        (t) =>
-          t.addressRoad.includes(sido) || t.addressJibun.includes(sido),
-      );
-    }
-    return [...SAMPLE_TOILETS];
-  }
+export async function fetchToilets(localCode?: string): Promise<Toilet[]> {
+  if (!USE_API) return [...SAMPLE_TOILETS];
 
-  // API: 최대 3페이지까지 호출 (300건)
+  const NUM_OF_ROWS = 100;
+  const MAX_PAGES = 5; // 최대 500건
+
   const all: Toilet[] = [];
-  for (let page = 1; page <= 3; page++) {
-    const chunk = await fetchFromApi(sido ?? "", page, 100);
-    all.push(...chunk);
-    if (chunk.length < 100) break; // 마지막 페이지
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const { items, totalCount } = await fetchPage(page, NUM_OF_ROWS, localCode);
+    all.push(...items);
+    // 전체 데이터를 다 가져왔으면 중단
+    if (all.length >= totalCount || items.length < NUM_OF_ROWS) break;
   }
   return all;
 }

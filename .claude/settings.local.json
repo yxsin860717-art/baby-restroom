@@ -10,7 +10,15 @@
       "Bash(powershell.exe -Command \"Get-Command gh -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source\")",
       "Bash(xargs grep:*)",
       "Bash(python3 -c \"import sys,json; p=json.load\\(sys.stdin\\); print\\('main:', p.get\\('main'\\)\\); print\\('module:', p.get\\('module'\\)\\); print\\('exports:', list\\(p.get\\('exports', {}\\).keys\\(\\)\\)[:10]\\)\")",
-      "Bash(node -e \"const p=require\\('/c/Users/yxsin/OneDrive/바탕 화면/outdoor-toilet/node_modules/@apps-in-toss/web-framework/package.json'\\); console.log\\('main:',p.main\\); console.log\\('module:',p.module\\); console.log\\('exports keys:',Object.keys\\(p.exports||{}\\).slice\\(0,10\\)\\)\")"
+      "Bash(node -e \"const p=require\\('/c/Users/yxsin/OneDrive/바탕 화면/outdoor-toilet/node_modules/@apps-in-toss/web-framework/package.json'\\); console.log\\('main:',p.main\\); console.log\\('module:',p.module\\); console.log\\('exports keys:',Object.keys\\(p.exports||{}\\).slice\\(0,10\\)\\)\")",
+      "Bash(curl -s \"https://apis.data.go.kr/1741000/public_restroom_info?serviceKey=c12eede0b18cc10465e79e7da5e1f54c59cd44f6076b052f4446113c5811c2cd&pageNo=1&numOfRows=1&type=json&localCode=6110000_ALL\")",
+      "Bash(curl -s \"https://apis.data.go.kr/1741000/public_restroom_info/getPblcToiletInfo?serviceKey=c12eede0b18cc10465e79e7da5e1f54c59cd44f6076b052f4446113c5811c2cd&pageNo=1&numOfRows=1&type=json&localCode=6110000_ALL\")",
+      "Bash(curl -s \"https://apis.data.go.kr/1741000/public_restroom_info/getPblcToiletInfoAll?serviceKey=c12eede0b18cc10465e79e7da5e1f54c59cd44f6076b052f4446113c5811c2cd&pageNo=1&numOfRows=1&type=json&localCode=6110000_ALL\")",
+      "Bash(curl -s \"https://apis.data.go.kr/1741000/public_restroom_info?serviceKey=c12eede0b18cc10465e79e7da5e1f54c59cd44f6076b052f4446113c5811c2cd&pageNo=1&numOfRows=1&type=json&localCode=6110000\")",
+      "Bash(curl -s \"https://apis.data.go.kr/1741000/public_restroom_info?serviceKey=c12eede0b18cc10465e79e7da5e1f54c59cd44f6076b052f4446113c5811c2cd&pageNo=1&numOfRows=1&localCode=6110000\")",
+      "Bash(curl -s --insecure \"https://apis.data.go.kr/1741000/public_restroom_info?serviceKey=c12eede0b18cc10465e79e7da5e1f54c59cd44f6076b052f4446113c5811c2cd&numOfRows=1&pageNo=1&type=json\" -H \"Accept: application/json\" -w \"\\\\nHTTP_CODE:%{http_code}\")",
+      "Bash(curl -s \"https://apis.data.go.kr/1741000/public_restroom_info?serviceKey=c12eede0b18cc10465e79e7da5e1f54c59cd44f6076b052f4446113c5811c2cd&pageNo=1&numOfRows=3&localCode=6110000_ALL\" -w \"\\\\nHTTP:%{http_code}\")",
+      "Bash(curl -s \"https://apis.data.go.kr/1741000/public_restroom_info/info?serviceKey=c12eede0b18cc10465e79e7da5e1f54c59cd44f6076b052f4446113c5811c2cd&pageNo=1&numOfRows=2&type=json\" -w \"\\\\nHTTP:%{http_code}\")"
     ]
   }
 }
